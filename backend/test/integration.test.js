@@ -45,6 +45,11 @@ if (!URI) {
     const c = client(role === 'driver' ? 'driver' : 'user');
     const reg = await c.post('/api/auth/register').send({ name: `${role} ${n}`, email, password: PW, role, ...extra });
     assert.equal(reg.status, 201, JSON.stringify(reg.body));
+    if (role === "driver" || role === "staff") {
+      const pending = await c.post("/api/auth/login").send({ email, password: PW, type: role === "driver" ? "driver" : "passenger" });
+      assert.equal(pending.status, 403);
+      await (role === "driver" ? Driver : User).updateOne({ email }, { active: true });
+    }
     const login = await c.post('/api/auth/login').send({ email, password: PW, type: role === 'driver' ? 'driver' : 'passenger' });
     assert.equal(login.status, 200, JSON.stringify(login.body));
     return { c, user: login.body.user, email };

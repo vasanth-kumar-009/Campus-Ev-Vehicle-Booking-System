@@ -29,7 +29,7 @@ async function sendVerification(account, type) {
   account.verifyTokenHash = hash;
   account.verifyTokenExpires = expires;
   await account.save();
-  const link = `${cfg.appUrl}/verify-email.html?type=${linkType(type)}&token=${token}`;
+  const link = `${cfg.appUrl}/verify-email.html#type=${linkType(type)}&token=${token}`;
   return sendMail({ to: account.email, subject: 'Verify your Campus EV account', text: `Hi ${account.name},\n\nConfirm your email address:\n${link}\n\nThe link is valid for 24 hours.` });
 }
 
@@ -58,6 +58,7 @@ router.post('/register', authLimiter, asyncHandler(async (req, res) => {
 
   const doc = {
     name, email,
+    active: role === 'student',
     password: await bcrypt.hash(password, cfg.bcryptRounds),
     emailVerified: !cfg.requireEmailVerification
   };
@@ -82,9 +83,10 @@ router.post('/register', authLimiter, asyncHandler(async (req, res) => {
     try { emailSent = await sendVerification(account, role); } catch (err) { log.error('Verification email failed:', err); }
   }
   res.status(201).json({
-    message: cfg.requireEmailVerification
+    message: !doc.active ? 'Registered. Administrator approval is required before login.' + (cfg.requireEmailVerification ? ' Verify your email as well.' : '') : cfg.requireEmailVerification
       ? (emailSent ? 'Registered. Check your email to verify your account.' : 'Registered, but the verification email could not be sent. Use "resend verification" on the login page.')
       : 'Registered successfully. You can log in now.',
+    approvalRequired: !doc.active,
     verificationRequired: cfg.requireEmailVerification
   });
 }));
@@ -170,7 +172,7 @@ router.post('/verify-email', authLimiter, asyncHandler(async (req, res) => {
   account.verifyTokenHash = undefined;
   account.verifyTokenExpires = undefined;
   await account.save();
-  res.json({ message: 'Email verified. You can log in now.' });
+  res.json({ message: account.active === false ? 'Email verified. Contact your administrator for activation.' : 'Email verified. You can log in now.' });
 }));
 
 router.post('/resend-verification', authLimiter, asyncHandler(async (req, res) => {
@@ -194,7 +196,7 @@ router.post('/forgot-password', authLimiter, asyncHandler(async (req, res) => {
       account.resetTokenHash = hash;
       account.resetTokenExpires = expires;
       await account.save();
-      const link = `${cfg.appUrl}/reset-password.html?type=${linkType(type)}&token=${token}`;
+      const link = `${cfg.appUrl}/reset-password.html#type=${linkType(type)}&token=${token}`;
       await sendMail({
         to: account.email,
         subject: 'Reset your Campus EV password',

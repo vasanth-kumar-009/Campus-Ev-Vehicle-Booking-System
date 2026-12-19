@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/admin.html", "destination": "https://ev-vehicle-booking.onrender.com/api/admin-page" },
     { "source": "/api/:path*", "destination": "https://ev-vehicle-booking.onrender.com/api/:path*" }
   ],
   "headers": [
