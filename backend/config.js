@@ -38,6 +38,18 @@ if (isProd && !mongoUri) throw new Error('MONGODB_URI is required when NODE_ENV=
 const port = num(env.PORT, 3000);
 const appUrl = (env.APP_URL || `http://localhost:${port}`).replace(/\/+$/, '');
 
+if (isProd) {
+  for (const origin of [appUrl, ...list(env.CORS_ORIGINS)]) {
+    const url = new URL(origin);
+    if (url.protocol !== 'https:' || url.origin !== origin) {
+      throw new Error('APP_URL and CORS_ORIGINS must be HTTPS origins in production');
+    }
+  }
+  if (/[?&](?:(?:tls|ssl)=false|(?:tlsInsecure|tlsAllowInvalidCertificates|tlsAllowInvalidHostnames)=true)(?:&|$)/i.test(mongoUri)) {
+    throw new Error('Insecure MongoDB TLS settings are forbidden in production');
+  }
+}
+
 const cfg = {
   isProd,
   isTest,
@@ -51,10 +63,10 @@ const cfg = {
 
   corsOrigins: [...new Set([...list(env.CORS_ORIGINS), appUrl])],
   trustProxy: num(env.TRUST_PROXY, isProd ? 1 : 0),
-  forceHttps: bool(env.FORCE_HTTPS, isProd),
-  cookieSecure: bool(env.COOKIE_SECURE, isProd),
+  forceHttps: isProd || bool(env.FORCE_HTTPS, isProd),
+  cookieSecure: isProd || bool(env.COOKIE_SECURE, isProd),
   serveFrontend: bool(env.SERVE_FRONTEND, true),
-  rateLimit: !isTest && bool(env.RATE_LIMIT, true),
+  rateLimit: isProd || (!isTest && bool(env.RATE_LIMIT, true)),
 
   // Optional bootstrap of the first admin account
   adminEmail: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -63,7 +75,7 @@ const cfg = {
 
   // Demo data (never allowed in production)
   seedDemo: !isProd && bool(env.SEED_DEMO, false),
-  seedDemoPassword: env.SEED_DEMO_PASSWORD || 'Password123',
+  seedDemoPassword: env.SEED_DEMO_PASSWORD || '',
 
   // Dispatch
   dispatchRadiusM: num(env.DISPATCH_RADIUS_KM, 10) * 1000,
@@ -91,7 +103,7 @@ const cfg = {
     bus: { base: num(env.FARE_BUS_BASE, 5), perKm: num(env.FARE_BUS_PER_KM, 2), min: num(env.FARE_BUS_MIN, 10) }
   },
 
-  // Email (optional). Without SMTP, links are printed to the console in development only.
+  // Email (optional). Configure a transport to deliver account links.
   googleScript: env.GOOGLE_SCRIPT_URL || env.GOOGLE_SCRIPT_SECRET
     ? { url: env.GOOGLE_SCRIPT_URL || '', secret: env.GOOGLE_SCRIPT_SECRET } : null,
   smtp: env.SMTP_HOST

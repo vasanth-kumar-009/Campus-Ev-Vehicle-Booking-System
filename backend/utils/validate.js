@@ -15,6 +15,7 @@ function body(req) {
 function string(v, field, { min = 1, max = 200 } = {}) {
   if (typeof v !== 'string') throw bad(`${field} is required`);
   const s = v.trim();
+  if (/[\x00-\x1f\x7f]/.test(s)) throw bad(`${field} contains control characters`);
   if (s.length < min || s.length > max) throw bad(`${field} must be ${min}-${max} characters`);
   return s;
 }
@@ -26,7 +27,7 @@ function optionalString(v, field, max = 120) {
 
 function email(v) {
   const s = string(v, 'Email', { max: 254 }).toLowerCase();
-  if (!EMAIL_RE.test(s)) throw bad('Please enter a valid email address');
+  if (!EMAIL_RE.test(s) || /[<>,;:"()[\]\\]/.test(s)) throw bad('Please enter a valid email address');
   return s;
 }
 

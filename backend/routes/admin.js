@@ -57,7 +57,10 @@ async function vehicleFields(b, existing) {
   if (b.plate !== undefined || !existing) out.plate = v.plate(b.plate);
   if (b.capacity !== undefined || !existing) out.capacity = v.int(b.capacity, 'Capacity', { min: 1, max: 60, def: type === 'bus' ? 20 : 3 });
   if (b.shared !== undefined) out.shared = !!b.shared; else if (!existing) out.shared = type === 'bus';
-  if (b.active !== undefined) out.active = !!b.active;
+  if (b.active !== undefined) {
+    if (typeof b.active !== "boolean") throw new HttpError(400, "active must be true or false");
+    out.active = b.active;
+  }
   if (b.driverId !== undefined) {
     if (b.driverId === null || b.driverId === '') out.driver = null;
     else {

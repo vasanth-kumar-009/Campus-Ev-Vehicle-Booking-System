@@ -30,7 +30,7 @@ function explainMongoError(err) {
 async function connectWithRetry() {
   for (let attempt = 1; ; attempt++) {
     try {
-      await mongoose.connect(cfg.mongoUri, { serverSelectionTimeoutMS: 10000, connectTimeoutMS: 10000, socketTimeoutMS: 45000, family: 4, maxPoolSize: 10 });
+      await mongoose.connect(cfg.mongoUri, { ...(cfg.isProd ? { tls: true } : {}), serverSelectionTimeoutMS: 10000, connectTimeoutMS: 10000, socketTimeoutMS: 45000, family: 4, maxPoolSize: 10 });
       return;
     } catch (err) {
       const delay = Math.min(30000, 2000 * 2 ** Math.min(attempt, 4));

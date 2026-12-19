@@ -14,7 +14,7 @@ function scrub(value) {
 }
 
 function log(level, ...args) {
-  if (cfg.isTest || levels[level] > current) return;
+  if (cfg.isTest || (cfg.isProd && level === 'debug') || levels[level] > current) return;
   const line = `${new Date().toISOString()} ${level.toUpperCase()} ${args.map(scrub).join(' ')}`;
   (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(line);
 }

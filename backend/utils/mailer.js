@@ -7,7 +7,7 @@ const log = require('./logger');
 let transport;
 function getTransport() {
   if (!cfg.smtp) return null;
-  if (!transport) transport = nodemailer.createTransport(cfg.smtp);
+  if (!transport) transport = nodemailer.createTransport({ ...cfg.smtp, requireTLS: cfg.isProd, disableFileAccess: true, disableUrlAccess: true });
   return transport;
 }
 
@@ -37,15 +37,13 @@ async function sendWithGoogleScript(message) {
 }
 
 /**
- * Sends an email. Without SMTP: development prints the message (including the link)
- * to the console; production logs a warning and sends nothing.
+ * Never print password reset or verification links.
  */
 async function sendMail({ to, subject, text }) {
   if (cfg.googleScript) return sendWithGoogleScript({ to, subject, text });
   const t = getTransport();
   if (!t) {
-    if (cfg.isProd) log.warn('SMTP is not configured - email not sent:', subject);
-    else if (!cfg.isTest) console.log(`\n--- EMAIL (dev, not sent) ---\nTo: ${to}\nSubject: ${subject}\n${text}\n-----------------------------\n`);
+    if (!cfg.isTest) log.warn('Email transport is not configured. Message not sent.');
     return false;
   }
   await t.sendMail({ from: cfg.mailFrom, to, subject, text });

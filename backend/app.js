@@ -43,9 +43,22 @@ function createApp() {
     hsts: cfg.isProd ? { maxAge: 15552000, includeSubDomains: true } : false
   }));
 
-  app.use('/api', cors(sec.corsOptions));
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  }, cors(sec.corsOptions), sec.originCheck, sec.apiLimiter);
   app.use(express.json({ limit: '20kb' }));
   app.use(cookieParser());
+
+  // Browser navigations cannot set X-Session. Only use the user cookie here.
+  const { adminOnly } = require('./middleware/auth');
+  app.get(['/admin.html', '/api/admin-page'], (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    req.headers['x-session'] = 'user';
+    next();
+  }, sec.requireDb, ...adminOnly, (req, res) => {
+    res.sendFile(path.join(__dirname, 'admin.html'), { cacheControl: false });
+  });
 
   const frontendDir = path.join(__dirname, '../frontend');
   if (cfg.serveFrontend && fs.existsSync(frontendDir)) {
@@ -57,7 +70,7 @@ function createApp() {
     res.json({ status: 'ok', database: mongoose.connection.readyState === 1 ? 'up' : 'down' });
   });
 
-  app.use('/api', sec.originCheck, sec.apiLimiter, sec.requireDb);
+  app.use('/api', sec.requireDb);
   app.use('/api/sign-in', require('./routes/sign-in'));
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/driver', require('./routes/driver'));

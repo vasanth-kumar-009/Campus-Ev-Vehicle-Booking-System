@@ -80,6 +80,7 @@ async function bootstrapAdmin() {
 /** Development demo data. Only runs when SEED_DEMO=true and never in production. */
 async function seedDemoData() {
   if (!cfg.seedDemo) return;
+  validate.password(cfg.seedDemoPassword);
   const hash = await bcrypt.hash(cfg.seedDemoPassword, cfg.bcryptRounds);
   const lat = Number(process.env.SEED_LAT) || 12.9716;
   const lng = Number(process.env.SEED_LNG) || 77.5946;
@@ -100,7 +101,7 @@ async function seedDemoData() {
   if (!(await User.exists({ email: 'student@example.com' }))) {
     await User.create({ name: 'Demo Student', email: 'student@example.com', password: hash, role: 'student', walletBalance: 500 });
   }
-  log.info(`Demo accounts ready (password: ${cfg.seedDemoPassword}): driver1@example.com, driver2@example.com, student@example.com`);
+  log.info(`Demo accounts ready: driver1@example.com, driver2@example.com, student@example.com`);
 }
 
 module.exports = { ensureIndexes, migrateLegacy, reconcileReservations, bootstrapAdmin, seedDemoData };

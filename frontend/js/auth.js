@@ -1,6 +1,8 @@
 // Login, registration, email verification and password reset pages.
 const sessionFor = (type) => (type === 'driver' ? 'driver' : 'user');
-const params = new URLSearchParams(location.search);
+const linkParams = new URLSearchParams(location.hash.slice(1));
+const params = linkParams.has("token") ? linkParams : new URLSearchParams(location.search);
+if (params.has("token")) history.replaceState(null, "", location.pathname);
 const msg = document.getElementById('formMessage');
 
 /* ---------- login ---------- */
@@ -78,7 +80,7 @@ if (registerForm) {
       showMessage(msg, r.message, 'ok');
       registerForm.reset();
       syncFields();
-      setTimeout(() => { location.href = 'login.html'; }, r.verificationRequired ? 4000 : 1500);
+      setTimeout(() => { location.href = 'login.html'; }, r.approvalRequired ? 8000 : r.verificationRequired ? 4000 : 1500);
     } catch (err) { showMessage(msg, err.message, 'error'); }
   });
 }

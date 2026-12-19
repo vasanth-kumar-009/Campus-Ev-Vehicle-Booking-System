@@ -1,6 +1,6 @@
 'use strict';
 const mongoose = require('mongoose');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const cfg = require('../config');
 const { HttpError } = require('../utils/errors');
 
@@ -11,7 +11,7 @@ function isAllowedOrigin(origin, req) {
   const clean = origin.replace(/\/+$/, '');
   if (cfg.corsOrigins.includes(clean)) return true;
   if (!cfg.isProd && LOCAL_RE.test(clean)) return true;
-  try { return new URL(clean).host === req.get('host'); } catch { return false; } // same-origin
+  return !cfg.isProd && clean === `${req.protocol}://${req.get('host')}`;
 }
 
 /** CORS: only the origins listed in CORS_ORIGINS (plus APP_URL) may call the API from a browser. */
@@ -27,7 +27,9 @@ function originCheck(req, res, next) {
 /** Public deployments must use HTTPS (health checks are exempt). */
 function httpsOnly(req, res, next) {
   if (!cfg.forceHttps || req.secure || req.path === '/api/health') return next();
-  if (req.method === 'GET' || req.method === 'HEAD') return res.redirect(308, `https://${req.get('host')}${req.originalUrl}`);
+  if (cfg.appUrl.startsWith('https://') && ['GET', 'HEAD'].includes(req.method)) {
+    return res.redirect(308, cfg.appUrl + req.originalUrl);
+  }
   next(new HttpError(426, 'HTTPS is required'));
 }
 
@@ -38,13 +40,8 @@ function requireDb(req, res, next) {
 }
 
 const noop = (req, res, next) => next();
-const sessionKey = (req) => {
-  const c = req.cookies && (req.cookies.ev_driver || req.cookies.ev_user);
-  return c ? `s:${c.slice(-32)}` : `ip:${req.ip}`;
-};
-
 const apiLimiter = cfg.rateLimit
-  ? rateLimit({ windowMs: 60 * 1000, limit: Number(process.env.API_RATE_LIMIT) || 300, keyGenerator: sessionKey, standardHeaders: true, legacyHeaders: false,
+  ? rateLimit({ windowMs: 60 * 1000, limit: Number(process.env.API_RATE_LIMIT) || 300, standardHeaders: true, legacyHeaders: false,
       handler: (req, res, next) => next(new HttpError(429, 'Too many requests. Slow down and try again shortly.')) })
   : noop;
 
